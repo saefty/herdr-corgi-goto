@@ -48,6 +48,8 @@ repo name or a few words from a session, and Enter takes you there.
   Cursor, Zed): the folder opens in the editor, with one click or Enter.
 - Files of the repo you are in: type parts of a path in any order (`gp main` finds `git-panel/main.js`), add `:12` to
   go to a line. With nothing typed, the files you opened lately from here are listed after what is open.
+- Back and forward: with nothing typed, "Back: <space> · <tab>" is the first row and takes you to the tab you came
+  from. With the floating block below, ⌃⌘← and ⌃⌘→ (`goto.back`, `goto.forward`) walk the tabs you visited.
 - A path that is no folder opens nothing: one row says that there is no folder at this path.
 - "Start agent: <text>" starts the agent you pick most in Herdr with the text as its task, optionally in a new
   worktree (`~/.herdr/worktrees/<repo>/agent-<words>`, branch `agent/<words>`).
@@ -98,6 +100,22 @@ It runs `git`, `find` and `gh` (for PR titles and owner lookup), `open` or `xdg-
 `git ls-files` when the box opens (at most once a minute). It writes a small repo cache and the file lists of the
 last three repos under `~/.config/herdr-app/data/goto/`.
 
+## Back and forward
+
+Go to remembers the tab (and its pane) you jump away from, so its "Back" row works on its own. For the keys, and to
+remember every tab change and not only Go to's jumps, add a floating block to each layout you use
+(`~/.config/herdr-app/layouts/<name>.json`, on the root node). It draws nothing:
+
+```json
+"floating": [
+  { "id": "goto", "content": { "mod": "goto" }, "edge": "bottom", "align": "end" }
+]
+```
+
+Then bind `goto.back` and `goto.forward` in the `global` section of `keys.json` (the sample binds ⌃⌘← and ⌃⌘→,
+which Herdr leaves free). It keeps the last 50 visits in the shared `goto.history`; closed tabs are skipped. Power
+Tools' own Back and Forward (`back-and-forward.*`) keeps its history apart, so both can be installed.
+
 ## Settings
 
 `~/.config/herdr-app/goto.config.json` (optional):
@@ -122,7 +140,8 @@ Without touching code:
 
 - **Where it looks for repos** and where "Clone" puts new ones: `roots`, `depth` and `cloneTo` in
   `goto.config.json` (above).
-- **The key:** ⌘⇧P comes from `keys.json`. Bind `mod.open:goto` to any free key instead.
+- **The key:** ⌘⇧P comes from `keys.json`. Bind `mod.open:goto` to any free key instead, and `goto.back` /
+  `goto.forward` likewise.
 - **What shows up:** install PR review or the chat bar and their rows appear. Your own mod can add rows too.
 
 Changed the code itself? Your edits survive `corgi update`: Corgi merges your version, the old release and the new

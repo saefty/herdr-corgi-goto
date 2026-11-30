@@ -48,6 +48,14 @@ the `selected` color.
   editor pane or `pane.split {direction: "right", mod: "file-editor", props: {tab}}`; else the editor the folder rows
   use (editor.js picks it by the file's kind, `openArgv` with `{file, line}`). The files opened lately are the shared
   `goto.files.recent` `{"<repo folder>": [path, newest first, ≤ 20]}`, written only when a file is opened.
+- Back and forward (`history.js`): the shared `goto.history` `{back, forward, going}` holds entries `{space, tab,
+  pane, terminal}`, at most 50 each way. A jump from the box (`focus()`, to another tab) is a visit of the tab it
+  was opened from. The floating copy (`placement()` is set: the `floating` block in the README) draws nothing, runs
+  `goto.back` / `goto.forward` from `nextCommand()`, and reads `focused()` every 400 ms: when the tab changed, the
+  tab left (with its last pane) is a visit, unless a step was going there (`going`). A visit of the same tab as the
+  last entry updates it. A step drops entries of closed tabs and of the tab shown, then runs `space.select`,
+  `tab.select` and `pane.focus` if the pane is still there. Empty box: "Back: <space> · <tab>" is the first row
+  (tier 0) when there is somewhere to go back to.
 - ↑/↓, PgUp/PgDn, Enter or a click runs the row, and Esc closes the box. A clone keeps the box open with
   "Cloning…".
 - A repo found here and a typed path get a second row, "Open <name> in <Editor>" with the folder as its subtitle:
@@ -58,7 +66,8 @@ the `selected` color.
   <folder>` on macOS) and the box says "Opening VS Code …" until it has returned.
 
 **Built from:** `mods/goto/main.js` (view, data, actions), `match.js` (pure: parse, resolve, plug-ins,
-ranking), `files.js` (pure: the file query, its ranking, the files opened lately, the repo of a folder), `editor.js` (pure: the editors, which one a folder gets, the one program that opens it), `mod.json` (`overlay: {kind: "popup", at: "top", offset: 60, width: 620, height: 408}`), and a key
+ranking), `files.js` (pure: the file query, its ranking, the files opened lately, the repo of a folder), `history.js` (pure:
+back and forward), `editor.js` (pure: the editors, which one a folder gets, the one program that opens it), `mod.json` (`overlay: {kind: "popup", at: "top", offset: 60, width: 620, height: 408}`), and a key
 binding: `"cmd-shift-p": "mod.open:goto"`. It uses `spaces() panes() agents() commands() layouts() keys()
 focused()`, `exec` for `find`, `git`, `gh` and `open` (`xdg-open` on Linux, by `window().platform`), and `readTextFile` for `.git/config`, for the installed
 editors (each app's `Info.plist`, or the launchers on Linux) and for a folder's `.git` and build files. The cache is

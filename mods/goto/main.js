@@ -10,10 +10,11 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, panes, commands, layouts, keys, shared, setShared, run, exec, theme, props, closeOverlay, appHome, home, readTextFile, writeTextFile, notify, focused, knownAgents, checking, watchFolder, window as appWindow } from "herdr";
+import { agents, spaces, panes, commands, layouts, keys, shared, setShared, run, exec, theme, props, closeOverlay, appHome, home, readTextFile, writeTextFile, notify, focused, knownAgents, checking, watchFolder, placement, nextCommand, window as appWindow } from "herdr";
 import { parseInput, resolveRepo, rank, prepare, fieldTokens, slugOf, originOf, expandHome, mergeItems, matchHandlers, contextOf, route, agentTask, branchName, withEnv, isFolder, urlOpener } from "./match.js";
 
 import { PROJECT_MARKS, candidates, foundFrom, gitLink, editorOf, editorName, openingLabel, openArgv } from "./editor.js";
+import { EMPTY, visit, step, arrived } from "./history.js";
 import { FILES_MAX, fileQuery, looksLikeFile, prepareFiles, rankFiles, remember, repoRoot } from "./files.js";
 
 const API_VERSION = 1;
@@ -24,7 +25,7 @@ const SCAN_EVERY = 10 * 60000, SCAN_MAX = 600, REMOTE_MAX = 200, REMOTE_TTL = 24
 const DEFAULTS = { roots: ["~/code", "~/src", "~/projects", "~/dev"], depth: 4, cloneTo: { default: "~/code" } };
 const ICON = (n) => `mods/workspace-chrome/${n}.svg`;
 const STATUS = { blocked: ["needs you", "blocked"], done: ["finished", "done"], working: ["working", "working"], idle: ["idle", "dim"] };
-const KIND_TIP = { file: "Open this file in the editor.", editor: "Open this folder in the editor.", agent: "Jump to this agent session.", terminal: "Jump to this terminal.", tab: "Jump to this tab.", space: "Switch to this space.", command: "Run this command.", layout: "Switch to this layout.", url: "Open this link in your browser.", pr: "Open this pull request.", repo: "Open this repository.", start: "Start a new agent session.", new: "Open this folder as a new space.", clone: "Clone this repository and open it as a space.", handler: "Run this action.", ask: "Ask an agent to find the matching session." };
+const KIND_TIP = { back: "Go back to the tab you came from.", file: "Open this file in the editor.", editor: "Open this folder in the editor.", agent: "Jump to this agent session.", terminal: "Jump to this terminal.", tab: "Jump to this tab.", space: "Switch to this space.", command: "Run this command.", layout: "Switch to this layout.", url: "Open this link in your browser.", pr: "Open this pull request.", repo: "Open this repository.", start: "Start a new agent session.", new: "Open this folder as a new space.", clone: "Clone this repository and open it as a space.", handler: "Run this action.", ask: "Ask an agent to find the matching session." };
 const TITLES = { "app.palette": "Command palette", "app.settings": "Settings", "app.help": "Keys" };
 
 const configFile = () => `${appHome()}/goto.config.json`;
@@ -41,6 +42,21 @@ const tilde = (p) => (p && p.startsWith(home() + "/") ? `~${p.slice(home().lengt
 const within = (p, root) => Boolean(p && root) && (p === root || p.startsWith(root + "/"));
 const titleOf = (name) => TITLES[name] ?? (([n, v]) => `${v.replace(/_/g, " ")} ${n}`.replace(/^./, (c) => c.toUpperCase()))(name.split("."));
 
+// Back and forward (history.js): where the focus is, the shared history, and a step that goes there.
+const here = () => { const f = focused(); return f?.tab ? { space: f.space, tab: f.tab, pane: f.pane ?? null, terminal: f.terminal ?? null } : null; };
+const history = () => ({ ...EMPTY, ...(shared("goto.history") ?? {}) });
+const saveHistory = (h) => { if (JSON.stringify(shared("goto.history")) !== JSON.stringify(h)) setShared("goto.history", h); };
+const tabOf = (e) => { const s = spaces().find((x) => x.id === e.space); return s && [s, s.tabs.find((t) => t.id === e.tab)]; };
+const tabAlive = (e) => Boolean(tabOf(e)?.[1]);
+function travel(dir, from = here()) {
+  const r = step(history(), dir, from, tabAlive);
+  if (!r) return;
+  saveHistory(r.h);
+  run("space.select", { id: r.to.space });
+  run("tab.select", { id: r.to.tab });
+  if (r.to.pane && panes().some((p) => p.pane === r.to.pane)) run("pane.focus", { pane: r.to.pane });
+}
+
 function ago(ms) {
   if (!ms) return "";
   const m = Math.floor((Date.now() - (ms < 1e12 ? ms * 1000 : ms)) / 60000);
@@ -49,6 +65,7 @@ function ago(ms) {
 
 export default class Goto extends View {
   init(_props, cx) {
+    if (placement()) return this.background(cx);
     // Others detect the contract here; they publish their keys regardless, so load order doesn't matter.
     if (shared("goto.api")?.version !== API_VERSION) setShared("goto.api", { version: API_VERSION });
     this.query = "";
@@ -74,7 +91,7 @@ export default class Goto extends View {
       cx.timer.after(450, (cx) => { if (this.query === q) this.lookup(cx); });
     });
     this.input.on("submit", (_e, cx) => this.go(this.list[this.at], cx));
-    this.from = focused(); // where the box was opened: the tab a file opens in
+    this.from = here(); // where the box was opened: the tab a file opens in, where Back starts
     this.input.focus();
     cx.timer.after(600, () => this.input.focus());
     this.handle = cx.focus_handle();
@@ -106,6 +123,25 @@ export default class Goto extends View {
     cx.spawn(async (cx) => {
       this.agent = (await knownAgents().catch(() => [])).find((a) => a.installed && a.run?.length) ?? null;
       this.refresh(cx);
+    });
+  }
+
+  // The floating copy (README, "Back and forward"): it draws nothing, runs goto.back and goto.forward, and remembers
+  // the tab you leave whenever the focused tab changes (focused() every 400 ms: no process, a write only on a change).
+  background(cx) {
+    this.bg = true;
+    if (checking()) return;
+    cx.spawn(async () => {
+      for (;;) {
+        const c = await nextCommand(), name = c?.name ?? c;
+        if (name === "back" || name === "forward") travel(name);
+      }
+    });
+    this.last = here();
+    cx.timer.every(400, () => {
+      const now = here(), h = now && arrived(history(), this.last, now);
+      if (h) saveHistory(h);
+      if (now) this.last = now;
     });
   }
 
@@ -425,7 +461,11 @@ export default class Goto extends View {
     const urgency = { blocked: 4, done: 3, working: 2 };
     if (!q) {
       const ms = (c) => (!c ? 0 : c < 1e12 ? c * 1000 : c);
-      const rows = docs.filter((d) => d.kind !== "tab").map((d) => this.openRow(d, (urgency[d.status] ?? 0) * 1e13 + (d.kind === "space" ? 0 : ms(d.changed))));
+      // "Back" first: the tab you came from (goto.back), when there is one.
+      const back = step(history(), "back", this.from, tabAlive), [bs, bt] = back ? tabOf(back.to) : [];
+      const rows = back ? [{ id: "back", tier: 0, score: 0, kind: "back", icon: ICON("chevron-left"), title: `Back: ${bs.name} · ${bt.name}`, sub: "where you came from",
+        key: this.keyOf("goto.back"), act: () => { this.close(); travel("back", this.from); } }] : [];
+      rows.push(...docs.filter((d) => d.kind !== "tab").map((d) => this.openRow(d, (urgency[d.status] ?? 0) * 1e13 + (d.kind === "space" ? 0 : ms(d.changed)))));
       // The files opened lately from here, after what is open (newest first).
       const have = new Set(this.files?.list.map((f) => f.path));
       this.recentFiles().filter((f) => have.has(f)).slice(0, 3).forEach((f, i) => rows.push(this.fileRow(f, null, 2.5, -i)));
@@ -678,6 +718,7 @@ export default class Goto extends View {
   }
 
   focus(d) {
+    if (d.tab !== this.from?.tab) saveHistory(visit(history(), this.from)); // a jump: Back returns here
     if (d.terminal) return this.perform(d.context, [["pane.focus", { terminal: d.terminal }]]);
     if (d.tab) return this.perform(d.context, [["space.select", { id: d.space }], ["tab.select", { id: d.tab }]]);
     this.perform(d.context, [["space.select", { id: d.space }]]);
@@ -787,6 +828,7 @@ export default class Goto extends View {
   }
 
   render(cx) {
+    if (this.bg) return div();
     const t = theme(), h = hook();
     const rows = this.list;
     // An Ask answer arrives through shared state, which re-renders: pick it up off the render path.
