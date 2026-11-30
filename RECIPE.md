@@ -36,6 +36,18 @@ the `selected` color.
   folder, name, argv, task}` (or `space.new`) through the context hook. The agent is the first installed one from
   `knownAgents()`; its argv gets the hook's `env` for the context. The worktree: `git worktree add -b
   agent/<kebab words, ≤ 40> ~/.herdr/worktrees/<repo>/agent-<words>`, then `space.new` there.
+- Files: the files of the repo the focused terminal is in (its folder's nearest `.git` upward, read as files), from
+  one `git ls-files -z --cached --others --exclude-standard` (at most 20,000; not for a space on another machine). Words
+  in any order, each anywhere in the path: in the file's name in one piece counts most, then in its folders, then as
+  letters in order (`gp main` → `git-panel/main.js`); a word with `/` is looked for in the whole path. `:12` (or
+  `:12:5`) at the end is the line. At most 6 rows, after the other results, or right after what is open when the text
+  reads like a file (a line suffix, a slash, a name with an extension). Among equal results a shorter path and a file
+  opened lately win. Empty: the 3 files opened lately from here come after what is open. Enter: with Power Tools'
+  File Editor installed (`mods/file-editor/mod.json` is there), the shared request `file-editor.open` `{tab, path, on:
+  null, at, select?: {line, start: 0, end: 0}}` for the tab the box was opened from, then `pane.focus` on that tab's
+  editor pane or `pane.split {direction: "right", mod: "file-editor", props: {tab}}`; else the editor the folder rows
+  use (editor.js picks it by the file's kind, `openArgv` with `{file, line}`). The files opened lately are the shared
+  `goto.files.recent` `{"<repo folder>": [path, newest first, ≤ 20]}`, written only when a file is opened.
 - ↑/↓, PgUp/PgDn, Enter or a click runs the row, and Esc closes the box. A clone keeps the box open with
   "Cloning…".
 - A repo found here and a typed path get a second row, "Open <name> in <Editor>" with the folder as its subtitle:
@@ -46,18 +58,20 @@ the `selected` color.
   <folder>` on macOS) and the box says "Opening VS Code …" until it has returned.
 
 **Built from:** `mods/goto/main.js` (view, data, actions), `match.js` (pure: parse, resolve, plug-ins,
-ranking), `editor.js` (pure: the editors, which one a folder gets, the one program that opens it), `mod.json` (`overlay: {kind: "popup", at: "top", offset: 60, width: 620, height: 408}`), and a key
+ranking), `files.js` (pure: the file query, its ranking, the files opened lately, the repo of a folder), `editor.js` (pure: the editors, which one a folder gets, the one program that opens it), `mod.json` (`overlay: {kind: "popup", at: "top", offset: 60, width: 620, height: 408}`), and a key
 binding: `"cmd-shift-p": "mod.open:goto"`. It uses `spaces() panes() agents() commands() layouts() keys()
 focused()`, `exec` for `find`, `git`, `gh` and `open` (`xdg-open` on Linux, by `window().platform`), and `readTextFile` for `.git/config`, for the installed
 editors (each app's `Info.plist`, or the launchers on Linux) and for a folder's `.git` and build files. The cache is
-`data/goto/cache.json` (repos found and gh lookups, bounded). The config is `goto.config.json` in the app home.
+`data/goto/cache.json` (repos found and gh lookups, bounded), and `data/goto/files.json` (the files of the last 3
+repos, listed again when older than a minute, and while the box is open when something under the repo changes, at
+most every 5 s). The config is `goto.config.json` in the app home.
 Plug-ins are in PROVIDERS.md.
 
 **Watch out:** the rows are computed off the render path (50 ms after a key, every 2 s, and when data
 arrives), and lists are tokenized once. Ranking inside render gets interrupted on large setups. A docked
 copy steals the keyboard, so `mod.json` must say `"place": "none"` before the folder first loads.
 
-**Done when:** `herdr-app check mods/goto` passes, `node --test mods/goto/test_goto.mjs` passes, and ⌘⇧P
+**Done when:** `herdr-app check mods/goto` passes, `node --test mods/goto/test_*.mjs` passes, and ⌘⇧P
 opens the box under the tab bar. Typing a word from an agent's tab finds that agent, and Enter focuses it.
 
 **Demo:** `demo/setup.sh` builds an invented setup in `demo/run` (ignored by git): a stand-in home with clones of

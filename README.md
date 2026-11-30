@@ -46,6 +46,8 @@ repo name or a few words from a session, and Enter takes you there.
 - "Already open: …" comes first when what you ask for is open somewhere.
 - A repo you have here and a folder also offer "Open … in VS Code" (or IntelliJ IDEA for a Maven or Gradle project,
   Cursor, Zed): the folder opens in the editor, with one click or Enter.
+- Files of the repo you are in: type parts of a path in any order (`gp main` finds `git-panel/main.js`), add `:12` to
+  go to a line. With nothing typed, the files you opened lately from here are listed after what is open.
 - A path that is no folder opens nothing: one row says that there is no folder at this path.
 - "Start agent: <text>" starts the agent you pick most in Herdr with the text as its task, optionally in a new
   worktree (`~/.herdr/worktrees/<repo>/agent-<words>`, branch `agent/<words>`).
@@ -60,6 +62,9 @@ repo name or a few words from a session, and Enter takes you there.
 Go to, [PR review](https://github.com/saefty/herdr-corgi-pr-review) and the [chat bar](https://github.com/saefty/herdr-corgi-chatbar) each work alone. Installed together, they plug into each other:
 
 - With **PR review**, a pasted PR link offers "Review PR" and opens it in the review layout, and reviews you started show up as "Resume review".
+- With **Power Tools' File Editor** ([Herdr Power Tools](https://github.com/stefanoginella/herdr-powertools)) installed,
+  a file opens in its editor pane in the tab you came from, at the line (it is split in when the tab has none).
+  Without it, the file opens in the same editor as a folder does (VS Code, IntelliJ IDEA, Cursor, Zed or your own).
 - With the **chat bar**, agents waiting on you show up as "Reply to …" and open their chat bubble.
 - **Your own mod** can do the same: add rows, turn a kind of input into an action, or switch between your setups (and the environment agents start with) before an action runs.
 
@@ -89,8 +94,9 @@ in Go to). Then run `herdr-app check ~/.config/herdr-app/mods/goto`. The check s
 nothing.
 
 It runs `git`, `find` and `gh` (for PR titles and owner lookup), `open` or `xdg-open` with the link when you pick
-"Open in browser" and, when you pick "Open … in <Editor>", that editor; it writes a small repo cache under
-`~/.config/herdr-app/`.
+"Open in browser" and, when you pick "Open … in <Editor>" or a file, that editor. It lists a repo's files with one
+`git ls-files` when the box opens (at most once a minute). It writes a small repo cache and the file lists of the
+last three repos under `~/.config/herdr-app/data/goto/`.
 
 ## Settings
 
@@ -125,7 +131,7 @@ same lines.
 
 ## Tests
 
-`node --test mods/goto/test_goto.mjs mods/goto/test_editor.mjs`
+`node --test mods/goto/test_*.mjs`
 
 In a test home, a file `editor.dry-run` in the Herdr home makes "Open … in <Editor>" start nothing: a toast says
 which program it would have started.

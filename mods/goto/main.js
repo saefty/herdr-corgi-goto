@@ -10,23 +10,27 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, panes, commands, layouts, keys, shared, setShared, run, exec, theme, props, closeOverlay, appHome, home, readTextFile, writeTextFile, notify, focused, knownAgents, checking, window as appWindow } from "herdr";
+import { agents, spaces, panes, commands, layouts, keys, shared, setShared, run, exec, theme, props, closeOverlay, appHome, home, readTextFile, writeTextFile, notify, focused, knownAgents, checking, watchFolder, window as appWindow } from "herdr";
 import { parseInput, resolveRepo, rank, prepare, fieldTokens, slugOf, originOf, expandHome, mergeItems, matchHandlers, contextOf, route, agentTask, branchName, withEnv, isFolder, urlOpener } from "./match.js";
 
 import { PROJECT_MARKS, candidates, foundFrom, gitLink, editorOf, editorName, openingLabel, openArgv } from "./editor.js";
+import { FILES_MAX, fileQuery, looksLikeFile, prepareFiles, rankFiles, remember, repoRoot } from "./files.js";
 
 const API_VERSION = 1;
 const SHOWN = 10, ROW_H = 32, LIST_H = SHOWN * ROW_H;
+const FILES_FRESH = 60000, FILES_ROOTS = 3, RECENT_ROOTS = 10;
 const SCAN_EVERY = 10 * 60000, SCAN_MAX = 600, REMOTE_MAX = 200, REMOTE_TTL = 24 * 3600000, ASK_WAIT = 90000;
 // Neutral defaults; goto.config.json in the app home overrides them (roots, depth, cloneTo per context).
 const DEFAULTS = { roots: ["~/code", "~/src", "~/projects", "~/dev"], depth: 4, cloneTo: { default: "~/code" } };
 const ICON = (n) => `mods/workspace-chrome/${n}.svg`;
 const STATUS = { blocked: ["needs you", "blocked"], done: ["finished", "done"], working: ["working", "working"], idle: ["idle", "dim"] };
-const KIND_TIP = { editor: "Open this folder in the editor.", agent: "Jump to this agent session.", terminal: "Jump to this terminal.", tab: "Jump to this tab.", space: "Switch to this space.", command: "Run this command.", layout: "Switch to this layout.", url: "Open this link in your browser.", pr: "Open this pull request.", repo: "Open this repository.", start: "Start a new agent session.", new: "Open this folder as a new space.", clone: "Clone this repository and open it as a space.", handler: "Run this action.", ask: "Ask an agent to find the matching session." };
+const KIND_TIP = { file: "Open this file in the editor.", editor: "Open this folder in the editor.", agent: "Jump to this agent session.", terminal: "Jump to this terminal.", tab: "Jump to this tab.", space: "Switch to this space.", command: "Run this command.", layout: "Switch to this layout.", url: "Open this link in your browser.", pr: "Open this pull request.", repo: "Open this repository.", start: "Start a new agent session.", new: "Open this folder as a new space.", clone: "Clone this repository and open it as a space.", handler: "Run this action.", ask: "Ask an agent to find the matching session." };
 const TITLES = { "app.palette": "Command palette", "app.settings": "Settings", "app.help": "Keys" };
 
 const configFile = () => `${appHome()}/goto.config.json`;
 const cacheFile = () => `${appHome()}/data/goto/cache.json`;
+const filesFile = () => `${appHome()}/data/goto/files.json`;
+const installedMod = (name) => readTextFile(`${appHome()}/mods/${name}/mod.json`).then((t) => t !== null, () => false);
 const providers = () => shared("goto.providers") ?? [];
 const fromProviders = (kind) => providers().flatMap((p) => (shared(`goto.${kind}.${p}`) ?? []).map((x) => ({ ...x, provider: p })));
 const hook = () => shared("goto.context") ?? null;
@@ -70,6 +74,7 @@ export default class Goto extends View {
       cx.timer.after(450, (cx) => { if (this.query === q) this.lookup(cx); });
     });
     this.input.on("submit", (_e, cx) => this.go(this.list[this.at], cx));
+    this.from = focused(); // where the box was opened: the tab a file opens in
     this.input.focus();
     cx.timer.after(600, () => this.input.focus());
     this.handle = cx.focus_handle();
@@ -91,6 +96,11 @@ export default class Goto extends View {
       const r = cwd ? await exec("git", ["-C", cwd, "remote", "get-url", "origin"]).catch(() => null) : null;
       this.activeSlug = r?.code === 0 ? slugOf(r.stdout.trim()) : null;
       this.refresh(cx);
+    });
+    // Files of the shown space's repo (one `git ls-files`, cached), and whether Power Tools' File Editor is installed.
+    cx.spawn(async (cx) => {
+      this.fileEditor = await installedMod("file-editor");
+      await this.loadFiles(cx);
     });
     // "Start agent" uses the agent people pick most (knownAgents: most picked first).
     cx.spawn(async (cx) => {
@@ -139,6 +149,42 @@ export default class Goto extends View {
     await exec("mkdir", ["-p", `${appHome()}/data/goto`]).catch(() => null);
     const before = await readTextFile(cacheFile()).catch(() => null);
     await writeTextFile(cacheFile(), JSON.stringify({ at: this.scannedAt, roots: this.config.roots, repos: this.repos, remote }), before).catch(() => null);
+  }
+
+  // The shown space's repo (found by reading .git upward, no process) and its files: from data/goto/files.json when
+  // listed less than FILES_FRESH ago, else one `git ls-files` (tracked and untracked, not what git ignores). While the
+  // box is open a change under the repo lists them again, at most every few seconds. Not for a space on another machine.
+  async loadFiles(cx) {
+    const f = focused(), sp = f && spaces().find((s) => s.id === f.space);
+    const root = f?.cwd && !sp?.machine ? await repoRoot(f.cwd, (p) => readTextFile(p)) : null;
+    if (!root) return;
+    const cache = (await this.readJson(filesFile())) ?? {};
+    const hit = cache[root];
+    if (hit) { this.files = { root, list: prepareFiles(hit.paths) }; this.refresh(cx); }
+    if (!hit || Date.now() - hit.at > FILES_FRESH) await this.listFiles(root, cx);
+    this.readEditors();
+    for (let last = Date.now(); ;) {
+      const changed = await watchFolder(root).catch(() => null);
+      if (!changed?.length) return; // the box closed (its watch is cancelled) or the folder can't be watched
+      if (Date.now() - last < 5000) continue; // ponytail: a change in the 5 s after a listing waits for the next one
+      last = Date.now();
+      await this.listFiles(root, cx);
+    }
+  }
+
+  async listFiles(root, cx) {
+    const r = await exec("git", ["-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"], { timeout: 20000 }).catch(() => null);
+    if (r?.code !== 0) return;
+    const paths = [...new Set(r.stdout.split("\0").filter(Boolean))].slice(0, FILES_MAX);
+    this.files = { root, list: prepareFiles(paths) };
+    this.refresh(cx);
+    const cache = (await this.readJson(filesFile())) ?? {};
+    if (JSON.stringify(cache[root]?.paths) === JSON.stringify(paths) && Date.now() - cache[root].at < FILES_FRESH) return;
+    delete cache[root];
+    const kept = Object.fromEntries([...Object.entries(cache).slice(-(FILES_ROOTS - 1)), [root, { at: Date.now(), paths }]]);
+    await exec("mkdir", ["-p", `${appHome()}/data/goto`]).catch(() => null);
+    const before = await readTextFile(filesFile()).catch(() => null);
+    await writeTextFile(filesFile(), JSON.stringify(kept), before).catch(() => null);
   }
 
   // Indexes, rebuilt only when caches load or providers change (never per keystroke): repo name -> every repo
@@ -240,7 +286,14 @@ export default class Goto extends View {
     const ed = editorOf({ marks: info.marks, linked: info.linked, choice: shared("editor.choice"), key: info.common, found: this.editors, extra });
     if (!ed) return null;
     return { id: `edit:${folder}`, tier: 0, score: 0, kind: "editor", icon: "↗", title: `Open ${name} in ${editorName(ed.id, extra)}`, sub: tilde(folder),
-      act: (cx) => this.edit(folder, ed.id, cx) };
+      act: (cx) => this.edit({ dir: folder }, ed.id, cx) };
+  }
+
+  readEditors() {
+    return (this.editorsRead ??= (async () => {
+      const cands = [...candidates(home(), "darwin"), ...candidates(home(), "linux")];
+      this.editors = foundFrom(cands, (await Promise.all(cands.map((c) => readTextFile(c.path).catch(() => null)))).map((x) => x !== null));
+    })());
   }
 
   // Reads what the editor rows wait for, as files (no process): once the installed editors (each app's Info.plist
@@ -252,11 +305,7 @@ export default class Goto extends View {
     const read = (path) => readTextFile(path).catch(() => null);
     for (const [, v] of waiting) v.started = true;
     cx.spawn(async (cx) => {
-      this.editorsRead ??= (async () => {
-        const cands = [...candidates(home(), "darwin"), ...candidates(home(), "linux")];
-        this.editors = foundFrom(cands, (await Promise.all(cands.map((c) => read(c.path)))).map((x) => x !== null));
-      })();
-      await this.editorsRead;
+      await this.readEditors();
       for (const [folder] of waiting) {
         const [there, git, ...got] = await Promise.all([readTextFile(folder).then(() => false, isFolder),
           read(`${folder}/.git`), ...PROJECT_MARKS.map((m) => read(`${folder}/${m === ".idea" ? ".idea/misc.xml" : m}`))]);
@@ -267,8 +316,10 @@ export default class Goto extends View {
   }
 
   // One process; the box says "Opening <Editor> …" until it has returned, then closes. Only a failure is a toast.
-  edit(folder, id, cx) {
-    const extra = this.config.editors ?? [], argv = openArgv(id, this.editors?.[id], { dir: folder }, extra);
+  // target: {dir} a folder, or {file, line} a file.
+  edit(target, id, cx) {
+    const folder = target.dir ?? target.file;
+    const extra = this.config.editors ?? [], argv = openArgv(id, this.editors?.[id], target, extra);
     if (this.busy || !argv) return;
     this.busy = openingLabel(id, extra);
     cx.spawn(async (cx) => {
@@ -280,8 +331,8 @@ export default class Goto extends View {
       if (r.code !== 0) {
         // The folder may have gone since its row was offered: then the editor is not what failed. The editor's sentence
         // is the first one of editor.js failedText; its second one names a link's menu, which this box does not have.
-        const there = await readTextFile(folder).then(() => false, isFolder);
-        notify({ title: `Couldn't open ${tilde(folder)}`, body: there ? `${editorName(id, extra)} could not be started.` : "The folder is no longer there.", level: "error" });
+        const there = await readTextFile(folder).then((t) => Boolean(target.file) && t !== null, isFolder);
+        notify({ title: `Couldn't open ${tilde(folder)}`, body: there ? `${editorName(id, extra)} could not be started.` : `The ${target.file ? "file" : "folder"} is no longer there.`, level: "error" });
         return cx.notify();
       }
       this.close();
@@ -374,7 +425,11 @@ export default class Goto extends View {
     const urgency = { blocked: 4, done: 3, working: 2 };
     if (!q) {
       const ms = (c) => (!c ? 0 : c < 1e12 ? c * 1000 : c);
-      return docs.filter((d) => d.kind !== "tab").map((d) => this.openRow(d, (urgency[d.status] ?? 0) * 1e13 + (d.kind === "space" ? 0 : ms(d.changed))));
+      const rows = docs.filter((d) => d.kind !== "tab").map((d) => this.openRow(d, (urgency[d.status] ?? 0) * 1e13 + (d.kind === "space" ? 0 : ms(d.changed))));
+      // The files opened lately from here, after what is open (newest first).
+      const have = new Set(this.files?.list.map((f) => f.path));
+      this.recentFiles().filter((f) => have.has(f)).slice(0, 3).forEach((f, i) => rows.push(this.fileRow(f, null, 2.5, -i)));
+      return rows;
     }
     const p = parseInput(q), out = [];
     const add = (r) => out.push(r);
@@ -413,6 +468,12 @@ export default class Goto extends View {
 
     // Handlers see the raw input; for a PR, prRows matches them against its canonical URL too.
     if (p.kind !== "pr") for (const h of matchHandlers([q], fromProviders("handlers"), vars)) add(this.handlerRow(h, 1e5));
+
+    // Files of the shown space's repo: right after what is open when typed like a file, else after the other results.
+    if ((p.kind === "text" || p.kind === "repo") && this.files) {
+      const fq = fileQuery(q), tier = looksLikeFile(q) ? 1.5 : 2.5;
+      for (const r of rankFiles(fq.words, this.files.list, this.recentFiles(), 6)) add(this.fileRow(r.path, fq.line, tier, r.score, r.hits));
+    }
 
     if (p.kind === "text") {
       const hits = rank(q, docs);
@@ -558,6 +619,34 @@ export default class Goto extends View {
     }
     add({ id: `web:${url}`, tier: 0, score: score / 10, kind: "url", icon: "↗", title: info.loading || info.error ? "Open in browser" : `Open in browser · ${info.title}`,
       sub: info.error ? `${url} · ${info.error}` : url, act: (cx) => this.browse(url, cx) });
+  }
+
+  recentFiles() { return (this.files && shared("goto.files.recent")?.[this.files.root]) ?? []; }
+
+  fileRow(path, line, tier, score, hits = null) {
+    return { id: `file:${path}`, tier, score, kind: "file", icon: ICON("file-text"), title: path, hits, sub: line ? `line ${line}` : base(this.files.root),
+      act: (cx) => this.openFile(path, line, cx) };
+  }
+
+  // Power Tools' File Editor when it is installed: its request `file-editor.open` for the shown tab, then the tab's
+  // editor pane gets the focus, or one is split in. Else the editor the folder rows use, at the line.
+  openFile(rel, line, cx) {
+    const root = this.files.root, path = `${root}/${rel}`;
+    const all = shared("goto.files.recent") ?? {}, rest = Object.entries(all).filter(([k]) => k !== root).slice(-(RECENT_ROOTS - 1));
+    const recent = Object.fromEntries([...rest, [root, remember(all[root], rel)]]);
+    const tab = this.from?.tab;
+    if (this.fileEditor && tab) {
+      this.close();
+      setShared("goto.files.recent", recent);
+      setShared("file-editor.open", { tab, path, on: null, at: Date.now(), ...(line ? { select: { line, start: 0, end: 0 } } : {}) });
+      const pane = panes().find((p) => p.tab === tab && p.mod === "file-editor");
+      return pane ? run("pane.focus", { pane: pane.pane }) : run("pane.split", { direction: "right", mod: "file-editor", props: { tab } });
+    }
+    const extra = this.config.editors ?? [];
+    const ed = editorOf({ file: rel, found: this.editors ?? {}, choice: shared("editor.choice"), key: `${root}/.git`, extra });
+    if (!ed) return notify({ title: "No editor to open the file", body: "Install VS Code, IntelliJ IDEA, Cursor or Zed, or add one under `editors` in goto.config.json.", level: "error" });
+    setShared("goto.files.recent", recent);
+    this.edit({ file: path, line }, ed.id, cx);
   }
 
   handlerRow(h, score) {
