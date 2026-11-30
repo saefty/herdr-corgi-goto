@@ -87,13 +87,17 @@ Plug-ins are in PROVIDERS.md.
 
 **Watch out:** the rows are computed off the render path (50 ms after a key, every 2 s, and when data
 arrives), and lists are tokenized once. Ranking inside render gets interrupted on large setups. A docked
-copy steals the keyboard, so `mod.json` must say `"place": "none"` before the folder first loads.
+copy steals the keyboard, so `mod.json` must say `"place": "none"` before the folder first loads. Reading a folder
+as text fails with "Not a regular file" in herdr-app 0.1.18 (EISDIR before): `isFolder` takes both. A closed box's
+`watchFolder` resolves with `[]`: the file watch loop ends on an empty answer. Matching every file is a loop in
+Herdr's slow script engine: keep it in `refresh()` and the list capped (20,000 files).
 
 **Done when:** `herdr-app check mods/goto` passes, `node --test mods/goto/test_*.mjs` passes, and ⌘⇧P
 opens the box under the tab bar. Typing a word from an agent's tab finds that agent, and Enter focuses it.
 
 **Demo:** `demo/setup.sh` builds an invented setup in `demo/run` (ignored by git): a stand-in home with clones of
-`acme/bookshelf`, `acme/orbit-sync`, `acme/orbit-web` and `acme/ledger` under `~/code`, its own herdr-core
+`acme/bookshelf` (with a few invented source files for the file rows), `acme/orbit-sync`, `acme/orbit-web` and
+`acme/ledger` under `~/code`, its own herdr-core
 (socket `/tmp/herdr-goto-demo/core.sock`), and a Herdr home with goto plus `demo/fixtures/goto-demo`. That provider
 gives the agents titles and topics, claims PR links, and passes `control/query.txt` on as the shared
 `goto.demo.query`. `demo/record.sh` opens a second window on it, fills it with stand-in agents (`fixtures/agent.sh`
@@ -102,3 +106,33 @@ reports a status with OSC 7501 and shows a fixed screen), takes the screenshots 
 hook: when it holds a string, the open box types it in and publishes its rows' titles as `goto.demo.rows`
 `{query, titles}`; `goto.demo.pick` `{title}` then runs the first row whose title starts with it, as Enter would
 (the herdr-corgi interplay suite uses both). Nothing sets them in normal use.
+
+## Behavior to preserve
+
+- The order of the rows: actions for what was typed (Already open, the duplicate guard's "Open new anyway", handler
+  rows, "Open in browser", "Open … in <Editor>") first, then what is open, then local repos, clones, provider items
+  and commands, then files (right after what is open when the text reads like a file), and "Start agent" last unless
+  the text is an instruction. A new kind of row gets its own tier and never moves the others.
+- Empty box: "Back" first when there is somewhere to go back to, then open agents and spaces, most urgent first
+  (needs you, finished, working, then the latest), then up to 3 files opened lately.
+- Enter on a row of what is open focuses it (`pane.focus`, or `space.select` and `tab.select`) through the context
+  hook when one listens in the layout; "goto.set" values are set first.
+- Nothing is computed in `render()`: rows, ranking, file matching and hidden names happen in `refresh()` (50 ms after
+  a key, every 2 s, when data arrives). `render()` reads `this.list` and the flags only.
+- Processes: one `git remote get-url`, `knownAgents()`, the repo scan at most every 10 minutes, `gh` only for PR
+  links and unknown repo names (debounced, cached a day), one `git ls-files` per repo at most once a minute (and on a
+  change while open), and one program per pick. Editors, folders and repo roots are found by reading files.
+  `herdr-app check` (`checking()`) starts none and writes nothing.
+- Shared state is written only on a change or a pick: `goto.api` once, `goto.history` when the tab changes,
+  `goto.files.recent` and `file-editor.open` when a file is opened, `names.hidden` from the toggle, and the demo keys
+  only while a demo query is set.
+- Hidden names change only what is drawn. The input, matching, ids, the duplicate guard and every action use the real
+  names, and nothing about them is stored.
+- Without a partner nothing is missing: without File Editor a file opens in the folder rows' editor, without the
+  floating copy the Back row still works, without Power Tools' Hide Names Go to offers the toggle itself.
+- The box stays open while a clone, an editor, a link or a worktree is being started ("Cloning …", "Opening …"),
+  and only a failure is a toast. A home with `editor.dry-run` starts no editor.
+- `mod.json` says `"place": "none"`: a docked copy would steal the keyboard. The floating copy (`placement()` set)
+  draws nothing and computes no rows.
+- The demo hooks `goto.demo.query`, `goto.demo.rows` and `goto.demo.pick` keep their shapes (the herdr-corgi interplay
+  suite uses them).
