@@ -50,6 +50,9 @@ repo name or a few words from a session, and Enter takes you there.
   go to a line. With nothing typed, the files you opened lately from here are listed after what is open.
 - Back and forward: with nothing typed, "Back: <space> · <tab>" is the first row and takes you to the tab you came
   from. With the floating block below, ⌃⌘← and ⌃⌘→ (`goto.back`, `goto.forward`) walk the tabs you visited.
+- Hide names for a screenshot or a screen share: "Hide names / Show names" in Go to (or `goto.hide-names`) draws
+  made-up names for spaces, repos, branches, tabs and machines in the box. The same real name always gets the same
+  made-up one; what you type still matches the real names.
 - A path that is no folder opens nothing: one row says that there is no folder at this path.
 - "Start agent: <text>" starts the agent you pick most in Herdr with the text as its task, optionally in a new
   worktree (`~/.herdr/worktrees/<repo>/agent-<words>`, branch `agent/<words>`).
@@ -67,6 +70,8 @@ Go to, [PR review](https://github.com/saefty/herdr-corgi-pr-review) and the [cha
 - With **Power Tools' File Editor** ([Herdr Power Tools](https://github.com/stefanoginella/herdr-powertools)) installed,
   a file opens in its editor pane in the tab you came from, at the line (it is split in when the tab has none).
   Without it, the file opens in the same editor as a folder does (VS Code, IntelliJ IDEA, Cursor, Zed or your own).
+- With **Power Tools' Hide Names**, both use the same shared flag (`names.hidden`): its ⌘⇧H or palette entry hides
+  the names in Go to too, and Go to leaves the toggle to it (no row of its own).
 - With the **chat bar**, agents waiting on you show up as "Reply to …" and open their chat bubble.
 - **Your own mod** can do the same: add rows, turn a kind of input into an action, or switch between your setups (and the environment agents start with) before an action runs.
 

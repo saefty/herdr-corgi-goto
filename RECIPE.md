@@ -56,6 +56,15 @@ the `selected` color.
   last entry updates it. A step drops entries of closed tabs and of the tab shown, then runs `space.select`,
   `tab.select` and `pane.focus` if the pane is still there. Empty box: "Back: <space> · <tab>" is the first row
   (tier 0) when there is somewhere to go back to.
+- Hide names (`alias.js`): while the shared `names.hidden` is `true` (Power Tools' Hide Names sets the same key),
+  `refresh()` works out what each row draws: every whole name (spaces' and repos' names as "project", machines,
+  branches, named tabs, repo owners) in titles and subtitles becomes a made-up name, a pure function of the kind and
+  the real string (`alias()`, FNV-1a over a few word lists). A title that is content (a session's, a file's, a
+  command's) is replaced only when it is a name in whole. `main`, `master`, `develop`, `dev`, `staging`,
+  `production`, `trunk`, `HEAD`, a branch's prefix, numbers and `~` stay. Matching, the input and every action use
+  the real names; marked letters are dropped from a changed title. `render()` only reads the flag and, when it
+  changed, asks for a refresh. "Hide names / Show names" (a command row) and `goto.hide-names` (the floating copy)
+  set the flag to its opposite; the row is left out when `mods/hide-names/mod.json` (Power Tools) is installed.
 - ↑/↓, PgUp/PgDn, Enter or a click runs the row, and Esc closes the box. A clone keeps the box open with
   "Cloning…".
 - A repo found here and a typed path get a second row, "Open <name> in <Editor>" with the folder as its subtitle:
@@ -67,7 +76,7 @@ the `selected` color.
 
 **Built from:** `mods/goto/main.js` (view, data, actions), `match.js` (pure: parse, resolve, plug-ins,
 ranking), `files.js` (pure: the file query, its ranking, the files opened lately, the repo of a folder), `history.js` (pure:
-back and forward), `editor.js` (pure: the editors, which one a folder gets, the one program that opens it), `mod.json` (`overlay: {kind: "popup", at: "top", offset: 60, width: 620, height: 408}`), and a key
+back and forward), `alias.js` (pure: the made-up names), `editor.js` (pure: the editors, which one a folder gets, the one program that opens it), `mod.json` (`overlay: {kind: "popup", at: "top", offset: 60, width: 620, height: 408}`), and a key
 binding: `"cmd-shift-p": "mod.open:goto"`. It uses `spaces() panes() agents() commands() layouts() keys()
 focused()`, `exec` for `find`, `git`, `gh` and `open` (`xdg-open` on Linux, by `window().platform`), and `readTextFile` for `.git/config`, for the installed
 editors (each app's `Info.plist`, or the launchers on Linux) and for a folder's `.git` and build files. The cache is

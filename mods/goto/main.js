@@ -15,6 +15,7 @@ import { parseInput, resolveRepo, rank, prepare, fieldTokens, slugOf, originOf, 
 
 import { PROJECT_MARKS, candidates, foundFrom, gitLink, editorOf, editorName, openingLabel, openArgv } from "./editor.js";
 import { EMPTY, visit, step, arrived } from "./history.js";
+import { hider } from "./alias.js";
 import { FILES_MAX, fileQuery, looksLikeFile, prepareFiles, rankFiles, remember, repoRoot } from "./files.js";
 
 const API_VERSION = 1;
@@ -56,6 +57,12 @@ function travel(dir, from = here()) {
   run("tab.select", { id: r.to.tab });
   if (r.to.pane && panes().some((p) => p.pane === r.to.pane)) run("pane.focus", { pane: r.to.pane });
 }
+
+// Hide names (alias.js): the shared flag Power Tools' Hide Names uses too (true, else absent or false).
+const namesHidden = () => shared("names.hidden") === true;
+const toggleNames = () => setShared("names.hidden", !namesHidden());
+// Rows whose title is content (a session's, a file's, a command's): only a title that is a name in whole is hidden.
+const CONTENT = new Set(["agent", "terminal", "item", "file", "command", "layout", "start", "ask", "handler", "url"]);
 
 function ago(ms) {
   if (!ms) return "";
@@ -117,6 +124,8 @@ export default class Goto extends View {
     // Files of the shown space's repo (one `git ls-files`, cached), and whether Power Tools' File Editor is installed.
     cx.spawn(async (cx) => {
       this.fileEditor = await installedMod("file-editor");
+      this.otherHide = await installedMod("hide-names"); // Power Tools' Hide Names offers the toggle: no row of ours
+      this.refresh(cx);
       await this.loadFiles(cx);
     });
     // "Start agent" uses the agent people pick most (knownAgents: most picked first).
@@ -135,6 +144,7 @@ export default class Goto extends View {
       for (;;) {
         const c = await nextCommand(), name = c?.name ?? c;
         if (name === "back" || name === "forward") travel(name);
+        else if (name === "hide-names") toggleNames();
       }
     });
     this.last = here();
@@ -446,9 +456,31 @@ export default class Goto extends View {
       const rows = { query: this.query, titles: this.list.map((r) => r.title) };
       if (JSON.stringify(rows) !== JSON.stringify(shared("goto.demo.rows"))) setShared("goto.demo.rows", rows);
     }
+    // Hidden names: what each row draws, worked out here (never in render).
+    this.hidden = namesHidden();
+    if (this.hidden) {
+      const hide = this.hider();
+      for (const r of this.list) {
+        r.shownTitle = CONTENT.has(r.kind) ? hide.exact(r.title) : hide(r.title);
+        r.shownSub = hide(r.sub);
+      }
+    }
     this.fetchPrs(cx);
     this.fetchFolders(cx);
     cx.notify();
+  }
+
+  // The real names around what is shown, for alias.js: spaces and repos, machines, branches, named tabs, owners.
+  hider() {
+    const ss = spaces(), names = [];
+    for (const s of ss) names.push(["project", s.name], ["machine", s.machine], ["branch", s.branch]);
+    for (const p of panes()) names.push(["branch", p.branch]);
+    for (const s of ss) for (const t of s.tabs) if (t.named) names.push(["tab", t.name]);
+    const slugs = [...this.repos.map((r) => r.slug), ...Object.values(this.remote).flatMap((v) => v.slugs), ...fromProviders("repos").map((r) => `${r.owner}/${r.name}`)];
+    for (const r of this.repos) names.push(["project", r.name]);
+    for (const slug of slugs) if (slug) names.push(["project", slug.split("/")[1]]);
+    for (const slug of slugs) if (slug) names.push(["owner", slug.split("/")[0]]);
+    return hider(names.filter(([, n]) => n));
   }
 
   openRow(d, score = 0, hit = null) {
@@ -533,7 +565,7 @@ export default class Goto extends View {
       for (const h of rank(q, this.remoteDocs).slice(0, 4)) add({ ...this.cloneRow(h.doc.slug, h.doc.context), score: h.score * 0.6 });
       if (p.name && this.looking.has(p.name.toLowerCase())) add({ id: "looking", tier: 2, score: 0, kind: "repo", spin: true, title: `Looking for "${p.name}" on GitHub…` });
       for (const h of rank(q, this.itemDocs).slice(0, 6)) add({ ...this.openRow(h.doc, h.score * 0.8, h), tier: 2 });
-      for (const h of rank(q, this.cmdDocs).slice(0, 8)) add({ ...h.doc, tier: 2, score: h.score * 0.7, hits: h.hits, sub: h.snippet ?? h.doc.sub });
+      for (const h of rank(q, this.cmdDocs).filter((h) => !(this.otherHide && h.doc.id === "cmd:goto.hide-names")).slice(0, 8)) add({ ...h.doc, tier: 2, score: h.score * 0.7, hits: h.hits, sub: h.snippet ?? h.doc.sub });
       this.askRows(q, docs, hits, add);
       this.agentRows(q, docs, add);
       // A repo name that matches nothing local may be on GitHub (lookup() fills this.remote).
@@ -697,6 +729,10 @@ export default class Goto extends View {
   commandDocs() {
     const docs = commands().filter((c) => !c.args.some((a) => a.required)).map((c) => ({ id: `cmd:${c.name}`, kind: "command", title: titleOf(c.name),
       refs: [c.name], text: c.about, sub: c.name, key: this.keyOf(c.name), act: () => { this.close(); run(c.name, {}); } }));
+    // Hide names, unless Power Tools' Hide Names is installed (its palette entry and key toggle the same flag).
+    docs.push({ id: "cmd:goto.hide-names", kind: "command", title: "Hide names / Show names", refs: ["hide", "show", "names", "screenshot", "screen share"],
+      text: "Made-up names for spaces, repos, branches, tabs and machines, for a screenshot or a screen share.", sub: "goto.hide-names",
+      key: this.keyOf("goto.hide-names"), act: () => { this.close(); toggleNames(); } });
     for (const l of layouts()) docs.push({ id: `layout:${l}`, kind: "layout", title: `Layout: ${l}`, refs: ["layout", "look"], sub: "layout.switch",
       key: this.keyOf(`layout.switch:${l}`), act: () => { this.close(); run("layout.switch", { name: l }); } });
     return docs;
@@ -811,6 +847,8 @@ export default class Goto extends View {
 
   row(t, r, i, h) {
     const on = i === this.at, st = r.doc?.status && STATUS[r.doc.status];
+    // With names hidden: the made-up title (its letters were matched on the real one, so none are marked) and subtitle.
+    const title = this.hidden ? r.shownTitle ?? r.title : r.title, sub = this.hidden ? r.shownSub ?? r.sub : r.sub;
     const age = r.doc?.changed ? ago(r.doc.changed) : "";
     // The tag: the entry's own, else the hook's label for its context.
     const tag = r.tag ?? (r.context ? h?.labels?.[r.context] ?? r.context : null);
@@ -820,8 +858,8 @@ export default class Goto extends View {
       .on_click((_e, cx) => { this.at = i; this.go(r, cx); })
       .child(this.glyph(t, r, i))
       .child(h_flex().flex_1().min_w(0).gap(8).items_center()
-        .child(this.title(t, r.title, r.hits, on))
-        .when(Boolean(r.sub), (el) => el.child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(r.sub))))
+        .child(this.title(t, title, title === r.title ? r.hits : null, on))
+        .when(Boolean(sub), (el) => el.child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(sub))))
       .when(Boolean(st), (el) => el.child(div().id(`gt-${i}-status`).flex_none().text_size(11).text_color(t[st[1]]).tooltip("Session status and time since it last changed.").child(age ? `${st[0]} · ${age}` : st[0])))
       .when(Boolean(r.key), (el) => el.child(h_flex().id(`gt-${i}-key`).flex_none().gap(3).tooltip("Keyboard shortcut bound to this command.").accessibility_label(`Shortcut ${r.key}`).children(r.key.split(/-(?=.)/).map((k) => this.chip(t, k)))))
       .when(Boolean(tag), (el) => el.child(this.chip(t, tag, tagColor ? t[tagColor] ?? tagColor : null).id(`gt-${i}-tag`).tooltip("Where this result comes from.")));
@@ -830,6 +868,11 @@ export default class Goto extends View {
   render(cx) {
     if (this.bg) return div();
     const t = theme(), h = hook();
+    // The names flag is read here; a change works the rows out again off the render path.
+    if (namesHidden() !== this.hidden && !this.hideQueued) {
+      this.hideQueued = true;
+      cx.timer.after(0, (cx) => { this.hideQueued = false; this.refresh(cx); });
+    }
     const rows = this.list;
     // An Ask answer arrives through shared state, which re-renders: pick it up off the render path.
     if (this.asked?.loading && shared(shared("goto.ask")?.answer)?.at === this.asked.at && !this.askQueued) {
