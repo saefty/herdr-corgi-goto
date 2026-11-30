@@ -50,7 +50,7 @@ the `selected` color.
   `goto.files.recent` `{"<repo folder>": [path, newest first, ≤ 20]}`, written only when a file is opened.
 - Back and forward (`history.js`): the shared `goto.history` `{back, forward, going}` holds entries `{space, tab,
   pane, terminal}`, at most 50 each way. A jump from the box (`focus()`, to another tab) is a visit of the tab it
-  was opened from. The floating copy (`placement()` is set: the `floating` block in the README) draws nothing, runs
+  was opened from. The floating copy (its props are `{float: "goto"}`, or `placement()` is set: the `floating` block in the README) draws nothing, runs
   `goto.back` / `goto.forward` from `nextCommand()`, and reads `focused()` every 400 ms: when the tab changed, the
   tab left (with its last pane) is a visit, unless a step was going there (`going`). A visit of the same tab as the
   last entry updates it. A step drops entries of closed tabs and of the tab shown, then runs `space.select`,

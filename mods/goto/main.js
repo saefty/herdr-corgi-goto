@@ -72,7 +72,8 @@ function ago(ms) {
 
 export default class Goto extends View {
   init(_props, cx) {
-    if (placement()) return this.background(cx);
+    // The floating copy: its props name the float ({float: "goto"}); placement() can still be null while the app starts.
+    if (props()?.float != null || placement()) return this.background(cx);
     // Others detect the contract here; they publish their keys regardless, so load order doesn't matter.
     if (shared("goto.api")?.version !== API_VERSION) setShared("goto.api", { version: API_VERSION });
     this.query = "";
