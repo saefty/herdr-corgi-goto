@@ -28,6 +28,10 @@ export function step(h, dir, current, alive = () => true) {
   return null;
 }
 
+// The empty box's rows with "Back" placed second, so Enter keeps going to the first one (the most urgent); first
+// only when it is the one row.
+export const withBack = (rows, back) => (back ? [...rows.slice(0, 1), back, ...rows.slice(1)] : rows);
+
 // The focused tab changed from `from` to `to`: the history after it, or null when nothing is to be written.
 export function arrived(h, from, to) {
   if (!to?.tab || from?.tab === to.tab) return null;

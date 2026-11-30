@@ -54,8 +54,8 @@ the `selected` color.
   `goto.back` / `goto.forward` from `nextCommand()`, and reads `focused()` every 400 ms: when the tab changed, the
   tab left (with its last pane) is a visit, unless a step was going there (`going`). A visit of the same tab as the
   last entry updates it. A step drops entries of closed tabs and of the tab shown, then runs `space.select`,
-  `tab.select` and `pane.focus` if the pane is still there. Empty box: "Back: <space> · <tab>" is the first row
-  (tier 0) when there is somewhere to go back to.
+  `tab.select` and `pane.focus` if the pane is still there. Empty box: "Back: <space> · <tab>" is the second row
+  when there is somewhere to go back to (`withBack()`, after the sort), so Enter still goes to the most urgent entry.
 - Hide names (`alias.js`): while the shared `names.hidden` is `true` (Power Tools' Hide Names sets the same key),
   `refresh()` works out what each row draws: every whole name (spaces' and repos' names as "project", machines,
   branches, named tabs, repo owners) in titles and subtitles becomes a made-up name, a pure function of the kind and
@@ -113,8 +113,9 @@ hook: when it holds a string, the open box types it in and publishes its rows' t
   rows, "Open in browser", "Open … in <Editor>") first, then what is open, then local repos, clones, provider items
   and commands, then files (right after what is open when the text reads like a file), and "Start agent" last unless
   the text is an instruction. A new kind of row gets its own tier and never moves the others.
-- Empty box: "Back" first when there is somewhere to go back to, then open agents and spaces, most urgent first
-  (needs you, finished, working, then the latest), then up to 3 files opened lately.
+- Empty box: open agents and spaces, most urgent first (needs you, finished, working, then the latest), with "Back"
+  second when there is somewhere to go back to (never preselected: Enter goes to the most urgent), then up to 3 files
+  opened lately.
 - Enter on a row of what is open focuses it (`pane.focus`, or `space.select` and `tab.select`) through the context
   hook when one listens in the layout; "goto.set" values are set first.
 - Nothing is computed in `render()`: rows, ranking, file matching and hidden names happen in `refresh()` (50 ms after

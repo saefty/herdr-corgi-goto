@@ -14,7 +14,7 @@ import { agents, spaces, panes, commands, layouts, keys, shared, setShared, run,
 import { parseInput, resolveRepo, rank, prepare, fieldTokens, slugOf, originOf, expandHome, mergeItems, matchHandlers, contextOf, route, agentTask, branchName, withEnv, isFolder, urlOpener } from "./match.js";
 
 import { PROJECT_MARKS, candidates, foundFrom, gitLink, editorOf, editorName, openingLabel, openArgv } from "./editor.js";
-import { EMPTY, visit, step, arrived } from "./history.js";
+import { EMPTY, visit, step, arrived, withBack } from "./history.js";
 import { hider } from "./alias.js";
 import { FILES_MAX, fileQuery, looksLikeFile, prepareFiles, rankFiles, remember, repoRoot } from "./files.js";
 
@@ -450,7 +450,9 @@ export default class Goto extends View {
 
   refresh(cx) {
     const seen = new Set();
-    this.list = this.compute(this.query.trim()).sort((a, b) => a.tier - b.tier || b.score - a.score).filter((r) => !seen.has(r.id) && seen.add(r.id));
+    const q = this.query.trim();
+    this.list = this.compute(q).sort((a, b) => a.tier - b.tier || b.score - a.score).filter((r) => !seen.has(r.id) && seen.add(r.id));
+    if (!q) this.list = withBack(this.list, this.backRow);
     // Demo only (RECIPE.md, "Demo"): while a demo query is set, the rows' titles go to "goto.demo.rows" for scripts.
     if (typeof shared("goto.demo.query") === "string") {
       const rows = { query: this.query, titles: this.list.map((r) => r.title) };
@@ -493,10 +495,11 @@ export default class Goto extends View {
     const urgency = { blocked: 4, done: 3, working: 2 };
     if (!q) {
       const ms = (c) => (!c ? 0 : c < 1e12 ? c * 1000 : c);
-      // "Back" first: the tab you came from (goto.back), when there is one.
+      // "Back" (the tab you came from, goto.back) is put second in refresh(), after the sort (history.js withBack).
       const back = step(history(), "back", this.from, tabAlive), [bs, bt] = back ? tabOf(back.to) : [];
-      const rows = back ? [{ id: "back", tier: 0, score: 0, kind: "back", icon: ICON("chevron-left"), title: `Back: ${bs.name} · ${bt.name}`, sub: "where you came from",
-        key: this.keyOf("goto.back"), act: () => { this.close(); travel("back", this.from); } }] : [];
+      this.backRow = back ? { id: "back", tier: 0, score: 0, kind: "back", icon: ICON("chevron-left"), title: `Back: ${bs.name} · ${bt.name}`, sub: "where you came from",
+        key: this.keyOf("goto.back"), act: () => { this.close(); travel("back", this.from); } } : null;
+      const rows = [];
       rows.push(...docs.filter((d) => d.kind !== "tab").map((d) => this.openRow(d, (urgency[d.status] ?? 0) * 1e13 + (d.kind === "space" ? 0 : ms(d.changed)))));
       // The files opened lately from here, after what is open (newest first).
       const have = new Set(this.files?.list.map((f) => f.path));

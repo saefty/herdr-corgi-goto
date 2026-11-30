@@ -48,7 +48,7 @@ repo name or a few words from a session, and Enter takes you there.
   Cursor, Zed): the folder opens in the editor, with one click or Enter.
 - Files of the repo you are in: type parts of a path in any order (`gp main` finds `git-panel/main.js`), add `:12` to
   go to a line. With nothing typed, the files you opened lately from here are listed after what is open.
-- Back and forward: with nothing typed, "Back: <space> · <tab>" is the first row and takes you to the tab you came
+- Back and forward: with nothing typed, "Back: <space> · <tab>" is the second row and takes you to the tab you came
   from. With the floating block below, ⌃⌘← and ⌃⌘→ (`goto.back`, `goto.forward`) walk the tabs you visited.
 - Hide names for a screenshot or a screen share: "Hide names / Show names" in Go to (or `goto.hide-names`) draws
   made-up names for spaces, repos, branches, tabs and machines in the box. The same real name always gets the same

@@ -1,7 +1,7 @@
 // node --test mods/goto/test_history.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY, visit, step, arrived } from "./history.js";
+import { EMPTY, visit, step, arrived, withBack } from "./history.js";
 
 const at = (tab, pane = null) => ({ space: "s", tab, pane, terminal: null });
 
@@ -38,6 +38,12 @@ test("back and forward walk the same visits, skipping closed tabs and the tab sh
   r = step(r.h, "forward", at("a"), alive);
   assert.equal(r.to.tab, "b");
   assert.deepEqual(r.h.back.map((e) => e.tab), ["a"]);
+});
+
+test("Back is the second row of the empty box, so Enter keeps the most urgent one", () => {
+  assert.deepEqual(withBack(["urgent", "next"], "back"), ["urgent", "back", "next"]);
+  assert.deepEqual(withBack([], "back"), ["back"]);
+  assert.deepEqual(withBack(["urgent"], null), ["urgent"]);
 });
 
 test("arriving where a step went is not a new visit; any other tab is", () => {
