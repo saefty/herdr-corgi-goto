@@ -15,7 +15,7 @@ import { parseInput, resolveRepo, rank, prepare, fieldTokens, slugOf, originOf, 
 
 import { PROJECT_MARKS, candidates, foundFrom, gitLink, editorOf, editorName, openingLabel, openArgv } from "./editor.js";
 import { EMPTY, visit, step, arrived, withBack } from "./history.js";
-import { hider } from "./alias.js";
+import { hider, namesBoot } from "./alias.js";
 import { FILES_MAX, fileQuery, looksLikeFile, prepareFiles, rankFiles, remember, repoRoot } from "./files.js";
 
 const API_VERSION = 1;
@@ -60,7 +60,11 @@ function travel(dir, from = here()) {
 
 // Hide names (alias.js): the shared flag Power Tools' Hide Names uses too (true, else absent or false).
 const namesHidden = () => shared("names.hidden") === true;
-const toggleNames = () => setShared("names.hidden", !namesHidden());
+// A toggle forgets the run the names were hidden in; the next check (checkNames) takes this one.
+const toggleNames = () => { setShared("names.hidden", !namesHidden()); if (shared("goto.boot") != null) setShared("goto.boot", null); };
+// This app run: the process id of Herdr (the parent of a program it starts). ponytail: a pid can come again after a
+// reboot; then names hidden before it stay hidden until toggled.
+const appRun = () => exec("sh", ["-c", "echo $PPID"]).then((r) => (r.code === 0 ? r.stdout.trim() || null : null), () => null);
 // Rows whose title is content (a session's, a file's, a command's): only a title that is a name in whole is hidden.
 const CONTENT = new Set(["agent", "terminal", "item", "file", "command", "layout", "start", "ask", "handler", "url"]);
 
@@ -126,6 +130,7 @@ export default class Goto extends View {
     cx.spawn(async (cx) => {
       this.fileEditor = await installedMod("file-editor");
       this.otherHide = await installedMod("hide-names"); // Power Tools' Hide Names offers the toggle: no row of ours
+      this.checkNames();
       this.refresh(cx);
       await this.loadFiles(cx);
     });
@@ -149,10 +154,26 @@ export default class Goto extends View {
       }
     });
     this.last = here();
+    cx.spawn(async () => { this.otherHide = await installedMod("hide-names"); });
     cx.timer.every(400, () => {
+      this.checkNames();
       const now = here(), h = now && arrived(history(), this.last, now);
       if (h) saveHistory(h);
       if (now) this.last = now;
+    });
+  }
+
+  // Names hidden in an earlier run of Herdr are shown again (namesBoot). Only while they are hidden, only when Power
+  // Tools' Hide Names (which does the same) is not installed, and one process per copy at most.
+  checkNames() {
+    if (!namesHidden() || this.otherHide !== false || this.checkingNames) return;
+    this.checkingNames = true;
+    (this.run ? Promise.resolve(this.run) : appRun()).then((run) => {
+      this.run = run;
+      const w = namesBoot(namesHidden(), shared("goto.boot") ?? null, run);
+      if (w && "hidden" in w) setShared("names.hidden", w.hidden);
+      if (w) setShared("goto.boot", w.boot);
+      this.checkingNames = false;
     });
   }
 

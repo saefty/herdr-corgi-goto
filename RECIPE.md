@@ -65,6 +65,9 @@ the `selected` color.
   the real names; marked letters are dropped from a changed title. `render()` only reads the flag and, when it
   changed, asks for a refresh. "Hide names / Show names" (a command row) and `goto.hide-names` (the floating copy)
   set the flag to its opposite; the row is left out when `mods/hide-names/mod.json` (Power Tools) is installed.
+  Without it, names hidden in an earlier run of Herdr are shown again (`namesBoot()`): while the flag is true, a copy
+  asks once for this run's id (`sh -c 'echo $PPID'`, the app's process id) and keeps it in the shared `goto.boot`;
+  another id there means Herdr started again, and the flag goes back to `false`. A toggle clears `goto.boot`.
 - ↑/↓, PgUp/PgDn, Enter or a click runs the row, and Esc closes the box. A clone keeps the box open with
   "Cloning…".
 - A repo found here and a typed path get a second row, "Open <name> in <Editor>" with the folder as its subtitle:

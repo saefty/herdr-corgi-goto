@@ -1,7 +1,7 @@
 // node --test mods/goto/test_alias.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alias, hider } from "./alias.js";
+import { alias, hider, namesBoot } from "./alias.js";
 
 test("a made-up name is a pure function of the kind and the real string", () => {
   assert.equal(alias("project", "bookshelf"), alias("project", " BookShelf "));
@@ -30,4 +30,12 @@ test("the hider replaces whole names in drawn text, longest first, case ignored"
   assert.equal(hider([])("anything"), "anything");
   assert.equal(hide.exact("Login"), l);
   assert.equal(hide.exact("Fix login page"), "Fix login page");
+});
+
+test("names hidden in an earlier run of Herdr are shown again", () => {
+  assert.deepEqual(namesBoot(true, null, "41"), { boot: "41" }); // hidden in this run: remembered
+  assert.equal(namesBoot(true, "41", "41"), null);
+  assert.deepEqual(namesBoot(true, "41", "97"), { hidden: false, boot: null }); // Herdr started again
+  assert.equal(namesBoot(false, "41", "97"), null);
+  assert.equal(namesBoot(true, "41", null), null); // the run is not known: leave it
 });

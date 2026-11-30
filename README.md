@@ -52,7 +52,7 @@ repo name or a few words from a session, and Enter takes you there.
   from. With the floating block below, ⌃⌘← and ⌃⌘→ (`goto.back`, `goto.forward`) walk the tabs you visited.
 - Hide names for a screenshot or a screen share: "Hide names / Show names" in Go to (or `goto.hide-names`) draws
   made-up names for spaces, repos, branches, tabs and machines in the box. The same real name always gets the same
-  made-up one; what you type still matches the real names.
+  made-up one; what you type still matches the real names. The names come back when Herdr starts again.
 - A path that is no folder opens nothing: one row says that there is no folder at this path.
 - "Start agent: <text>" starts the agent you pick most in Herdr with the text as its task, optionally in a new
   worktree (`~/.herdr/worktrees/<repo>/agent-<words>`, branch `agent/<words>`).

@@ -46,3 +46,12 @@ export function hider(names) {
   const re = new RegExp(`(^|[^\\w-])(${alts.join("|")})(?=[^\\w-]|$)`, "gi");
   return Object.assign((text) => (text ? String(text).replace(re, (_m, pre, name) => pre + map.get(name.toLowerCase())) : text), { exact });
 }
+
+// Names come back when Herdr starts again (as with Power Tools' Hide Names), when Go to owns the toggle. run: an id of
+// this app run; boot: the run the names were hidden in (shared "goto.boot", null until a copy of Go to saw them hidden).
+// -> what to write: {boot: run} (hidden in this run), {hidden: false, boot: null} (hidden in an earlier run), or null.
+export function namesBoot(hidden, boot, run) {
+  if (hidden !== true || run == null) return null;
+  if (boot == null) return { boot: run };
+  return boot === run ? null : { hidden: false, boot: null };
+}
