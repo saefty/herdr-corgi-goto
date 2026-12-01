@@ -1,23 +1,23 @@
 # Corgi · Go to for Herdr
 
-<p align="center"><img src="docs/screenshots/hero.webp" width="100%" alt="Corgi Go to: the empty box with the agent that needs you and the way back, and a pasted PR link that is already open" /></p>
+<p align="center"><img src="docs/screenshots/hero.webp" width="100%" alt="Corgi Go to: the empty box with the agent that needs you and the Back row, and a pasted pull request link that is already open" /></p>
 
 <p align="center"><sub>✓&nbsp;Free,&nbsp;MIT &nbsp;·&nbsp; ✓&nbsp;Runs&nbsp;locally &nbsp;·&nbsp; ✓&nbsp;herdr-app&nbsp;0.1.16+</sub></p>
 
 Part of [Corgi](https://github.com/saefty/herdr-corgi), a set of Herdr mods that plug into each other.
 
 A ⌘⇧P box for Herdr that finds what you already have open before it opens anything new. Type a few words of an
-agent's task, a repo name or a file, or paste a PR link, and Enter takes you there. Agents, terminals, tabs,
-spaces, local repos, PRs, URLs, files and Herdr's own commands are in one list, ranked without a model.
+agent's task, a repo name or a file, or paste a pull request link, and Enter takes you there. Agents, terminals, tabs,
+spaces, local repos, pull requests, URLs, files and Herdr's own commands are in one list, ranked without a model.
 
 Every picture on this page is the real app in a test window with invented repos (`acme/bookshelf`,
 `acme/orbit-sync`, `acme/ledger`) and invented agents.
 
-## The tour
+## What it does
 
 ### Find an agent by its task
 
-**Which tab was the agent on the reminder mails in?** Type a few words of what it works on. The agent comes up
+**Which tab is the agent working on the reminder emails in?** Type a few words of what it works on. The agent comes up
 first, with the line that matched, and Enter focuses it.
 
 ![Go to with "reminder mail": the agent "Add due-date reminders" first, with its task and "working · now"](docs/screenshots/agent.webp)
@@ -27,20 +27,20 @@ first, with the line that matched, and Enter focuses it.
 - Each row shows where it is and its state: needs you, working, idle, and for how long.
 - Spaces, tabs and plain terminals are in the same list.
 
-### Paste a PR link
+### Paste a pull request link
 
-**Someone sent a PR link. Do I already have it open?** Paste it. If a space or an agent already works on that PR,
+**Someone sent me a pull request link. Do I have it open already?** Paste it. If a space or an agent already works on that pull request,
 "Already open" is the first row.
 
 ![A pasted PR link: "Already open" with the agent on it, "Review PR #7" and "Open in browser"](docs/screenshots/pr-link.webp)
 
-- Understands PR links, `owner/repo#123`, `repo#123` and `#123` (in the repo you are in), repo URLs and other URLs.
+- Understands pull request links, `owner/repo#123`, `repo#123` and `#123` (in the repo you are in), repo URLs and other URLs.
 - With [PR review](https://github.com/saefty/herdr-corgi-pr-review) installed, the link also offers "Review PR".
-- "Open in browser" comes with the PR's title when `gh` can read it.
+- "Open in browser" shows the pull request's title when `gh` can read it.
 
 ### Open a repo or a folder
 
-**I want to work on orbit-web.** Type part of a repo name or paste a path. Go to shows the space that is already
+Type part of a repo name or paste a path. Go to shows the space that is already
 open there, or opens the local clone as a new space.
 
 ![Left: "orbit" lists the open orbit-sync space with its tabs, then "Open orbit-web as space". Right: the path ~/code/orbit-web offers "Open orbit-web as space" and "Open orbit-web in VS Code"](docs/screenshots/repo.webp)
@@ -48,11 +48,11 @@ open there, or opens the local clone as a new space.
 - Finds your clones under the folders in `goto.config.json`, and the owner of a bare repo name from them.
 - A repo you have here or a folder also offers "Open … in VS Code" (IntelliJ IDEA for a Maven or Gradle project,
   Cursor, Zed).
-- A repo you don't have yet offers "Clone", and a path that is no folder says so instead of opening anything.
+- A repo you don't have yet offers "Clone", and a path that is not a folder says so instead of opening anything.
 
 ### Start an agent
 
-**Can I hand this to an agent right away?** Type what it should do, with the place in front if you like. Enter
+**Can I hand this to an agent right away?** Type what it should do, with the space or repo in front if you want one. Enter
 starts an agent with that as its task.
 
 ![The instruction "bookshelf: add retry to the mailer" offers "Start agent" in bookshelf and "Start agent in a new worktree"](docs/screenshots/start-agent.webp)
@@ -72,9 +72,9 @@ starts an agent with that as its task.
   Without it, it opens in your editor.
 - With nothing typed, the files you opened lately from here are listed after what is open.
 
-### Go back where you came from
+### Go back to the previous tab
 
-**I jumped away. How do I get back?** Open the box with nothing typed: what needs you is first, and "Back" is the
+**How do I get back to the tab I came from?** Open the box with nothing typed: what needs you is first, and "Back" is the
 second row.
 
 ![The empty box: the agent that needs you first, then "Back: ledger · export, where you came from", then the other agents, spaces and terminals](docs/screenshots/back.webp)
@@ -85,7 +85,7 @@ second row.
 
 ### Hide names
 
-**Can I share my screen without showing the names of my projects?** "Hide names" in Go to draws made-up names for spaces,
+**Can I share my screen without showing the names of my projects?** "Hide names" in Go to shows made-up names for spaces,
 repos, branches, tabs and machines in the box.
 
 ![Left: the box with the real names. Right: the same box with made-up names such as keen-beacon and dusty-willow](docs/screenshots/hide-names.webp)
@@ -94,25 +94,25 @@ repos, branches, tabs and machines in the box.
 - The names come back when Herdr starts again.
 - With Power Tools' Hide Names installed, its ⌘⇧H hides them in Go to too.
 
-## More
+## Details
 
 ### Use cases
 
-- **You lost a session.** Type "reminder mail" and the agent working on due-date reminders comes up first, with the
-  line that matched. No more opening a fifth tab for the same task.
-- **Someone pastes a PR link in chat.** Paste it here. If you already have a space on that repo, Go to shows it; if
-  a review mod is installed, it offers "Review PR".
+- **You lost track of an agent.** Type "reminder mail" and the agent working on due-date reminders comes up first, with the
+  line that matched.
+- **Someone pastes a pull request link in chat.** Paste it here. If you already have a space on that repo, Go to shows it; if
+  PR review is installed, it offers "Review PR".
 - **You want to work on a repo.** Type part of its name. Go to finds the local clone under your code folders and
   opens it as a space, or shows the space that is already open there.
 - **You want an agent on something.** Type what it should do ("bookshelf: add retry to the mailer") and Enter starts
   an agent with that as its task, in the named space or repo, else in the shown one. A second row does it in a new
-  git worktree. If an open session already works on it, that session comes first.
+  git worktree. If an open agent already works on it, that agent comes first.
 - **You forgot a command.** Herdr's commands and layouts are in the same list.
 
 ### Features
 
 - Searches agents, terminals, tabs, spaces, local git repos, layouts and app commands in one list.
-- Understands PR links, `owner/repo#123`, `repo#123`, `#123` (in the current repo), repo URLs, `owner/repo`,
+- Understands pull request links, `owner/repo#123`, `repo#123`, `#123` (in the current repo), repo URLs, `owner/repo`,
   folders and other URLs. Finds the owner for a bare repo name from your clones.
 - "Already open: …" comes first when what you ask for is open somewhere.
 - A repo you have here and a folder also offer "Open … in VS Code" (or IntelliJ IDEA for a Maven or Gradle project,
@@ -121,15 +121,15 @@ repos, branches, tabs and machines in the box.
   go to a line. With nothing typed, the files you opened lately from here are listed after what is open.
 - Back and forward: with nothing typed, "Back: <space> · <tab>" is the second row and takes you to the tab you came
   from. With the floating block below, ⌃⌘← and ⌃⌘→ (`goto.back`, `goto.forward`) walk the tabs you visited.
-- Hide names for a screenshot or a screen share: "Hide names / Show names" in Go to (or `goto.hide-names`) draws
+- Hide names for a screenshot or a screen share: "Hide names / Show names" in Go to (or `goto.hide-names`) shows
   made-up names for spaces, repos, branches, tabs and machines in the box. The same real name always gets the same
   made-up one; what you type still matches the real names. The names come back when Herdr starts again.
-- A path that is no folder opens nothing: one row says that there is no folder at this path.
+- A path that is not a folder opens nothing; one row says that there is no folder at that path.
 - "Start agent: <text>" starts the agent you pick most in Herdr with the text as its task, optionally in a new
   worktree (`~/.herdr/worktrees/<repo>/agent-<words>`, branch `agent/<words>`).
-- Ranking without an LLM: fuzzy matching on names plus word matching on what other mods know about a session,
+- Ranking without a model: fuzzy matching on names plus word matching on what other mods know about a session,
   with simple stemming for English and German.
-- Other mods can add their own rows, turn a pasted PR link into "Review PR", switch between your setups (work and
+- Other mods can add their own rows, turn a pasted pull request link into "Review PR", switch between your setups (work and
   personal, say) before an action runs, and answer a question in plain words with one model call ("Ask"). Without
   any of them Go to still works on its own.
 
@@ -137,7 +137,7 @@ repos, branches, tabs and machines in the box.
 
 Go to, [PR review](https://github.com/saefty/herdr-corgi-pr-review) and the [chat bar](https://github.com/saefty/herdr-corgi-chatbar) each work alone. Installed together, they plug into each other:
 
-- With **PR review**, a pasted PR link offers "Review PR" and opens it in the review layout, and reviews you started show up as "Resume review".
+- With **PR review**, a pasted pull request link offers "Review PR" and opens it in the review layout, and reviews you started show up as "Resume review".
 - With **Power Tools' File Editor** ([Herdr Power Tools](https://github.com/stefanoginella/herdr-powertools)) installed,
   a file opens in its editor pane in the tab you came from, at the line (it is split in when the tab has none).
   Without it, the file opens in the same editor as a folder does (VS Code, IntelliJ IDEA, Cursor, Zed or your own).
@@ -148,7 +148,7 @@ Go to, [PR review](https://github.com/saefty/herdr-corgi-pr-review) and the [cha
 
 ## Requirements
 
-- herdr-app 0.1.16 or newer, `git`, `find`, and `gh` (GitHub CLI) for PR titles, owner lookup and cloning.
+- herdr-app 0.1.16 or newer, `git`, `find`, and `gh` (GitHub CLI) for pull request titles, owner lookup and cloning.
 - For "Open in browser": `open` on macOS (part of the system), `xdg-open` on Linux (package `xdg-utils`).
 - Optional, for "Open … in <Editor>": VS Code, IntelliJ IDEA, Cursor or Zed. On macOS the app in `/Applications` or
   `~/Applications` is enough; on Linux the editor's command (`code`, `idea`, `cursor`, `zed`) in `/usr/bin`,
@@ -171,7 +171,7 @@ By hand, step by step: copy `mods/goto` to `~/.config/herdr-app/mods/` and merge
 in Go to). Then run `herdr-app check ~/.config/herdr-app/mods/goto`. The check starts no process and writes
 nothing.
 
-It runs `git`, `find` and `gh` (for PR titles and owner lookup), `open` or `xdg-open` with the link when you pick
+It runs `git`, `find` and `gh` (for pull request titles and owner lookup), `open` or `xdg-open` with the link when you pick
 "Open in browser" and, when you pick "Open … in <Editor>" or a file, that editor. It lists a repo's files with one
 `git ls-files` when the box opens (at most once a minute). It writes a small repo cache and the file lists of the
 last three repos under `~/.config/herdr-app/data/goto/`.
@@ -180,7 +180,7 @@ last three repos under `~/.config/herdr-app/data/goto/`.
 
 Go to remembers the tab (and its pane) you jump away from, so its "Back" row works on its own. For the keys, and to
 remember every tab change and not only Go to's jumps, add a floating block to each layout you use
-(`~/.config/herdr-app/layouts/<name>.json`, on the root node). It draws nothing:
+(`~/.config/herdr-app/layouts/<name>.json`, on the root node). The block draws nothing:
 
 ```json
 "floating": [
