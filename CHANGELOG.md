@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0 (2026-12-01)
+
+### Features
+
+- files: find the repo's files in Go to and open them at a line
+- history: go back and forward through the tabs Go to jumped from
+- names: draw made-up names in Go to while names.hidden is set
+
+### Fixes
+
+- history: keep Enter on the most urgent entry in the empty box
+- history: know the floating copy while Herdr starts
+- names: show the names again when Herdr starts
+
+### Other
+
+- docs(readme): screenshots again, with the row that opens a folder in the editor
+- docs(providers): goto.api exists only after the first open, never wait for it
+- docs: add contributing guide, agent guide and PR template
+- docs(github): add issue forms for bugs and ideas
+- docs(recipe): list the behavior Go to must keep
+- Merge branch 'feat/files-history'
+- docs(agents): read Behavior to preserve first, keep gh logged out in test windows
+
 ## 0.3.1 (2026-11-15)
 
 ### Fixes
