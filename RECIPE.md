@@ -4,7 +4,7 @@ Jump to anything you already have open in Herdr. Type a few words of an agent's 
 
 A ⌘⇧P box in the style of the command palette. You type or paste anything, and it finds what is already
 open before it offers to open something new: agents, terminals, tabs and spaces, local git repos, GitHub
-PRs and repos, folders, URLs, layouts and app commands.
+pull requests and repos, folders, URLs, layouts and app commands.
 
 **What you see:** a popup 620 px wide and 408 px tall, 60 px from the top of the window, with the palette's look.
 At the top is a 36 px search line (accent border, search icon, "Esc"). Below it are up to 10 rows of 32 px,
@@ -26,7 +26,7 @@ the `selected` color.
   "Already open" first, "Open new anyway" below), else "Clone <owner/repo>", plus "Open in browser". If a bare name is
   unknown, it is looked up with `gh repo view` under the owners seen so far. The lookup is debounced and
   cached for a day.
-- A path gives "Open as space", with the same duplicate guard; a path that is no folder gives one row without an
+- A path gives "Open as space", with the same duplicate guard; a path that is not a folder gives one row without an
   action, "There is no folder at this path." Any other URL gives "Open in browser".
 - Text of 3+ characters also gives "Start agent: <text>" (subtitle: the agent and where). Four or more words, or
   `<space or repo>: text`, count as an instruction: the row comes right after what is open (else it is last), with
