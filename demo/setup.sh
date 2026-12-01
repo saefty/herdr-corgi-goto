@@ -18,17 +18,19 @@ printf 'socket = "/tmp/herdr-goto-demo/core.sock"\nshell = ["/bin/zsh"]\n' > "$u
 printf 'export PATH="%s:$PATH"\n' "$here/fixtures/bin" > "$user/.zprofile"
 printf "PROMPT='%%F{cyan}%%~%%f %%# '\n" > "$user/.zshrc"
 
-repo() { # name, branch
+repo() { # name, branch, files
   d="$user/code/$1"
   git init -q -b main "$d"
   git -C "$d" config user.name "Demo"; git -C "$d" config user.email "noreply@example.com"
   printf '# %s\n' "$1" > "$d/README.md"
+  for f in ${3:-}; do mkdir -p "$d/$(dirname "$f")"; printf '// %s\n' "$f" > "$d/$f"; done
   git -C "$d" add -A
   GIT_COMMITTER_DATE="2026-10-01T10:00:00Z" git -C "$d" commit -q --date "2026-10-01T10:00:00Z" -m "chore: start $1"
   git -C "$d" remote add origin "git@github.com:acme/$1.git"
   [ -z "${2:-}" ] || git -C "$d" checkout -q -b "$2"
 }
-repo bookshelf feat/due-reminders
+# Files for Go to's file results (invented).
+repo bookshelf feat/due-reminders "src/mailer/reminder-mail.js src/mailer/templates.js src/loans/due-dates.js src/loans/main.js test/mailer/reminder-mail.test.js docs/scheduler.md package.json"
 repo orbit-sync fix/login-redirect
 repo orbit-web
 repo ledger
