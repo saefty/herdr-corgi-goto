@@ -1,19 +1,102 @@
 # Corgi · Go to for Herdr
 
-<h3 align="center">Jump to anything you already have open in Herdr. Type a few words of an agent's task, a repo name or a PR link, and ⌘⇧P takes you there before it opens anything new.</h3>
-
-<p align="center"><img src="preview.png" width="88%" alt="Go to finding an agent by &quot;reminder mail&quot;" /></p>
+<p align="center"><img src="docs/screenshots/hero.webp" width="100%" alt="Corgi Go to: the empty box with the agent that needs you and the way back, and a pasted PR link that is already open" /></p>
 
 <p align="center"><sub>✓&nbsp;Free,&nbsp;MIT &nbsp;·&nbsp; ✓&nbsp;Runs&nbsp;locally &nbsp;·&nbsp; ✓&nbsp;herdr-app&nbsp;0.1.16+</sub></p>
 
 Part of [Corgi](https://github.com/saefty/herdr-corgi), a set of Herdr mods that plug into each other.
 
-A ⌘⇧P box for Herdr that finds what you already have open before it opens anything new. Paste a PR link, type a
-repo name or a few words from a session, and Enter takes you there.
+A ⌘⇧P box for Herdr that finds what you already have open before it opens anything new. Type a few words of an
+agent's task, a repo name or a file, or paste a PR link, and Enter takes you there. Agents, terminals, tabs,
+spaces, local repos, PRs, URLs, files and Herdr's own commands are in one list, ranked without a model.
 
-![Opening Go to, typing "reminder mail" and jumping to the agent](docs/screenshots/walkthrough.gif)
+Every picture on this page is the real app in a test window with invented repos (`acme/bookshelf`,
+`acme/orbit-sync`, `acme/ledger`) and invented agents.
 
-## Use cases
+## The tour
+
+### Find an agent by its task
+
+**Which tab was the agent on the reminder mails in?** Type a few words of what it works on. The agent comes up
+first, with the line that matched, and Enter focuses it.
+
+![Go to with "reminder mail": the agent "Add due-date reminders" first, with its task and "working · now"](docs/screenshots/agent.webp)
+
+- Words match the agent's title, its task and what other mods know about the session, with simple stemming for
+  English and German.
+- Each row shows where it is and its state: needs you, working, idle, and for how long.
+- Spaces, tabs and plain terminals are in the same list.
+
+### Paste a PR link
+
+**Someone sent a PR link. Do I already have it open?** Paste it. If a space or an agent already works on that PR,
+"Already open" is the first row.
+
+![A pasted PR link: "Already open" with the agent on it, "Review PR #7" and "Open in browser"](docs/screenshots/pr-link.webp)
+
+- Understands PR links, `owner/repo#123`, `repo#123` and `#123` (in the repo you are in), repo URLs and other URLs.
+- With [PR review](https://github.com/saefty/herdr-corgi-pr-review) installed, the link also offers "Review PR".
+- "Open in browser" comes with the PR's title when `gh` can read it.
+
+### Open a repo or a folder
+
+**I want to work on orbit-web.** Type part of a repo name or paste a path. Go to shows the space that is already
+open there, or opens the local clone as a new space.
+
+![Left: "orbit" lists the open orbit-sync space with its tabs, then "Open orbit-web as space". Right: the path ~/code/orbit-web offers "Open orbit-web as space" and "Open orbit-web in VS Code"](docs/screenshots/repo.webp)
+
+- Finds your clones under the folders in `goto.config.json`, and the owner of a bare repo name from them.
+- A repo you have here or a folder also offers "Open … in VS Code" (IntelliJ IDEA for a Maven or Gradle project,
+  Cursor, Zed).
+- A repo you don't have yet offers "Clone", and a path that is no folder says so instead of opening anything.
+
+### Start an agent
+
+**Can I hand this to an agent right away?** Type what it should do, with the place in front if you like. Enter
+starts an agent with that as its task.
+
+![The instruction "bookshelf: add retry to the mailer" offers "Start agent" in bookshelf and "Start agent in a new worktree"](docs/screenshots/start-agent.webp)
+
+- It starts in the named space or repo, else in the one you are in, with the agent you pick most in Herdr.
+- A second row does it in a new git worktree (`~/.herdr/worktrees/<repo>/agent-<words>`, branch `agent/<words>`).
+- If an open agent already works on it, that agent comes first.
+
+### Open a file at a line
+
+**Where is the mail template?** Type parts of its path in any order and add `:12` for the line.
+
+![The query "mailer tem:12" lists src/mailer/templates.js and a test file, both at line 12](docs/screenshots/files.webp)
+
+- Searches the files of the repo you are in; `gp main` finds `git-panel/main.js`.
+- With Power Tools' File Editor installed, the file opens in its pane in the tab you came from, at the line.
+  Without it, it opens in your editor.
+- With nothing typed, the files you opened lately from here are listed after what is open.
+
+### Go back where you came from
+
+**I jumped away. How do I get back?** Open the box with nothing typed: what needs you is first, and "Back" is the
+second row.
+
+![The empty box: the agent that needs you first, then "Back: ledger · export, where you came from", then the other agents, spaces and terminals](docs/screenshots/back.webp)
+
+- Enter still goes to the most urgent entry, so the Back row never gets in the way.
+- With the floating block (see [Back and forward](#back-and-forward)), ⌃⌘← and ⌃⌘→ walk the tabs you visited.
+- Herdr's commands and layouts are in the same list, with their keys.
+
+### Hide names
+
+**Can I share my screen without showing the names of my projects?** "Hide names" in Go to draws made-up names for spaces,
+repos, branches, tabs and machines in the box.
+
+![Left: the box with the real names. Right: the same box with made-up names such as keen-beacon and dusty-willow](docs/screenshots/hide-names.webp)
+
+- The same real name always gets the same made-up one, and what you type still matches the real names.
+- The names come back when Herdr starts again.
+- With Power Tools' Hide Names installed, its ⌘⇧H hides them in Go to too.
+
+## More
+
+### Use cases
 
 - **You lost a session.** Type "reminder mail" and the agent working on due-date reminders comes up first, with the
   line that matched. No more opening a fifth tab for the same task.
@@ -26,19 +109,7 @@ repo name or a few words from a session, and Enter takes you there.
   git worktree. If an open session already works on it, that session comes first.
 - **You forgot a command.** Herdr's commands and layouts are in the same list.
 
-## Screenshots
-
-![A pasted PR link with the agent already on it](docs/screenshots/pr-link.png)
-
-![A repo name with the open space and a local clone](docs/screenshots/repo-name.png)
-
-![App commands with their keys](docs/screenshots/commands.png)
-
-![An instruction offers to start an agent in the named space](docs/screenshots/start-agent.png)
-
-![A path offers "Open … as space" and "Open … in VS Code"](docs/screenshots/editor.png)
-
-## Features
+### Features
 
 - Searches agents, terminals, tabs, spaces, local git repos, layouts and app commands in one list.
 - Understands PR links, `owner/repo#123`, `repo#123`, `#123` (in the current repo), repo URLs, `owner/repo`,
