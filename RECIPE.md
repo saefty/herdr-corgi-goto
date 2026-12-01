@@ -104,7 +104,7 @@ opens the box under the tab bar. Typing a word from an agent's tab finds that ag
 (socket `/tmp/herdr-goto-demo/core.sock`), and a Herdr home with goto plus `demo/fixtures/goto-demo`. That provider
 gives the agents titles and topics, claims PR links, and passes `control/query.txt` on as the shared
 `goto.demo.query`. `demo/record.sh` opens a second window on it, fills it with stand-in agents (`fixtures/agent.sh`
-reports a status with OSC 7501 and shows a fixed screen), takes the screenshots and the GIF, and quits.
+reports a status with OSC 7501 and shows a fixed screen), takes whole-window shots into `demo/run/shots`, and quits.
 `fixtures/bin/gh` answers the one PR lookup, so nothing goes to the network. `goto.demo.query` is goto's demo
 hook: when it holds a string, the open box types it in and publishes its rows' titles as `goto.demo.rows`
 `{query, titles}`; `goto.demo.pick` `{title}` then runs the first row whose title starts with it, as Enter would
